@@ -1,0 +1,653 @@
+/* ==========================================================================
+   像素自习室 · 自习室房间样式(像素 3D 木质图书馆风格)
+   参考:暖色木梁 / 书架 / 护墙板 / 木地板 / 地毯 / 体素桌椅与台灯
+   ========================================================================== */
+
+.room-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.room {
+  overflow: hidden;
+  background: var(--lib-wood-3);
+}
+
+/* --------------------------------------------------------------------------
+   墙面:顶部木梁 + 米色墙板 + 竖向木柱 + 底部木护墙板
+   -------------------------------------------------------------------------- */
+.room-wall {
+  position: relative;
+  min-height: 190px;
+  padding: 16px;
+  overflow: hidden;
+  background-color: var(--lib-wall);
+  background-image:
+    /* 顶部横梁 */
+    linear-gradient(
+      180deg,
+      var(--lib-beam) 0 8px,
+      var(--lib-wood-2) 8px 12px,
+      var(--lib-wood-3) 12px 16px,
+      transparent 16px
+    ),
+    /* 底部护墙板 */
+    linear-gradient(
+      0deg,
+      var(--lib-beam) 0 5px,
+      var(--lib-wainscot) 5px 32px,
+      var(--lib-wood-1) 32px 36px,
+      var(--lib-wood-3) 36px 38px,
+      transparent 38px
+    ),
+    /* 竖向木柱 */
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 118px,
+      var(--lib-wood-3) 118px 122px,
+      var(--lib-wood-1) 122px 125px,
+      var(--lib-wood-3) 125px 129px,
+      transparent 129px 176px
+    ),
+    /* 墙板竖纹 */
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 52px),
+    linear-gradient(180deg, var(--lib-wall) 0%, var(--lib-wall-2) 100%);
+  border-bottom: 4px solid var(--lib-beam);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 246, 220, 0.18),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+}
+
+.room-sign {
+  position: absolute;
+  left: 16px;
+  top: 22px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  line-height: 1.6;
+  color: #ffeccb;
+  background: var(--lib-wood-2);
+  border: 2px solid var(--lib-beam);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 240, 210, 0.28),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.28),
+    0 3px 0 var(--lib-beam),
+    3px 6px 0 var(--shadow);
+}
+
+/* 墙边体素书架(降低并缩小,避免与左上角木牌重叠) */
+.room-shelf {
+  position: absolute;
+  bottom: 10px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.shelf-left {
+  left: 26px;
+}
+
+.shelf-right {
+  right: 26px;
+}
+
+.shelf-art {
+  filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.35));
+}
+
+/* --------------------------------------------------------------------------
+   窗户:厚重 3D 木框 + 窗台,白天太阳 / 夜晚月亮星星
+   -------------------------------------------------------------------------- */
+.room-window {
+  position: absolute;
+  left: 50%;
+  top: 20px;
+  z-index: 3;
+  transform: translateX(-50%);
+}
+
+.window-frame {
+  position: relative;
+  width: 190px;
+  height: 114px;
+  padding: 8px;
+  background: linear-gradient(180deg, var(--lib-wood-1) 0%, var(--lib-wood-2) 100%);
+  border: 2px solid var(--lib-beam);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 240, 210, 0.4),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.3),
+    0 5px 0 var(--lib-wood-3),
+    5px 8px 0 var(--shadow);
+}
+
+/* 3D 窗台 */
+.window-frame::after {
+  content: '';
+  position: absolute;
+  left: -12px;
+  right: -12px;
+  bottom: -12px;
+  height: 10px;
+  background: var(--lib-wood-1);
+  border: 2px solid var(--lib-beam);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 240, 210, 0.35),
+    0 4px 0 var(--lib-wood-3);
+}
+
+.window-pane {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-image:
+    linear-gradient(118deg, transparent 0 20%, rgba(255, 255, 255, 0.16) 20% 28%, transparent 28% 42%, rgba(255, 255, 255, 0.1) 42% 47%, transparent 47%),
+    linear-gradient(180deg, var(--window-sky-1) 0 52%, var(--window-sky-2) 52% 100%);
+  border: 3px solid var(--lib-beam);
+  box-shadow:
+    inset 4px 4px 0 rgba(0, 0, 0, 0.28),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.08);
+}
+
+.window-sky {
+  position: absolute;
+  inset: 0;
+}
+
+.sky-sun {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+}
+
+.sky-moon {
+  position: absolute;
+  right: 14px;
+  top: 8px;
+}
+
+.sky-star {
+  position: absolute;
+}
+
+.star-1 {
+  left: 14px;
+  top: 10px;
+  animation: twinkle 1.6s steps(2) infinite;
+}
+
+.star-2 {
+  left: 36px;
+  top: 30px;
+  animation: twinkle 1.2s steps(2) 0.4s infinite;
+}
+
+.star-3 {
+  left: 20px;
+  top: 54px;
+  animation: twinkle 1.4s steps(2) 0.8s infinite;
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.window-bars {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.window-bars::before,
+.window-bars::after {
+  content: '';
+  position: absolute;
+  background: linear-gradient(180deg, var(--lib-wood-1), var(--lib-wood-2));
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.3);
+}
+
+.window-bars::before {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  transform: translateX(-50%);
+  border-left: 2px solid var(--lib-beam);
+  border-right: 2px solid var(--lib-beam);
+}
+
+.window-bars::after {
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 8px;
+  transform: translateY(-50%);
+  border-top: 2px solid var(--lib-beam);
+  border-bottom: 2px solid var(--lib-beam);
+}
+
+/* 白天隐藏月亮星星,夜晚隐藏太阳 */
+:root[data-theme='day'] .sky-moon,
+:root[data-theme='day'] .sky-star {
+  display: none;
+}
+
+:root[data-theme='night'] .sky-sun {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   木地板 + 中央花纹地毯过道 + 两列桌位
+   -------------------------------------------------------------------------- */
+.room-floor {
+  position: relative;
+  padding: 20px 18px 28px;
+  overflow-x: auto;
+  background-color: var(--lib-floor-a);
+  background-image:
+    /* 木板拼缝 */
+    repeating-linear-gradient(
+      90deg,
+      var(--lib-floor-a) 0 42px,
+      var(--lib-floor-b) 42px 84px,
+      var(--lib-floor-line) 84px 87px
+    ),
+    /* 木板横向接缝 */
+    repeating-linear-gradient(0deg, transparent 0 72px, rgba(0, 0, 0, 0.18) 72px 75px),
+    /* 木纹高光 */
+    repeating-linear-gradient(90deg, rgba(255, 240, 200, 0.05) 0 4px, transparent 4px 22px);
+  box-shadow:
+    inset 0 8px 0 rgba(0, 0, 0, 0.28),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.25);
+}
+
+.room-stage {
+  position: relative;
+  min-width: 780px;
+}
+
+/* 中央过道地毯 */
+.room-aisle {
+  position: absolute;
+  top: -20px;
+  bottom: -28px;
+  left: 50%;
+  z-index: 0;
+  width: 66px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background-color: var(--lib-rug);
+  background-image:
+    linear-gradient(
+      90deg,
+      var(--lib-rug-2) 0 4px,
+      var(--lib-rug-3) 4px 8px,
+      transparent 8px calc(100% - 8px),
+      var(--lib-rug-3) calc(100% - 8px) calc(100% - 4px),
+      var(--lib-rug-2) calc(100% - 4px)
+    ),
+    repeating-linear-gradient(0deg, transparent 0 30px, rgba(0, 0, 0, 0.18) 30px 33px, transparent 33px 64px),
+    repeating-linear-gradient(45deg, transparent 0 12px, rgba(255, 224, 170, 0.14) 12px 14px, transparent 14px 28px);
+  box-shadow:
+    inset 2px 0 0 var(--lib-beam),
+    inset -2px 0 0 var(--lib-beam);
+}
+
+.room-grid {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px 76px;
+  align-items: start;
+}
+
+.table-col {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.room-loading,
+.room-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 16px;
+  color: var(--lib-cream);
+  text-align: center;
+}
+
+/* --------------------------------------------------------------------------
+   单张桌子:地毯 + 左 2 座 + 体素书桌 + 右 2 座
+   -------------------------------------------------------------------------- */
+.table-unit {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(132px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 10px 12px;
+  background-color: var(--lib-rug);
+  background-image:
+    /* 金色 / 青绿描边地毯 */
+    linear-gradient(
+      90deg,
+      var(--lib-rug-2) 0 3px,
+      var(--lib-rug-3) 3px 7px,
+      transparent 7px calc(100% - 7px),
+      var(--lib-rug-3) calc(100% - 7px) calc(100% - 3px),
+      var(--lib-rug-2) calc(100% - 3px)
+    ),
+    linear-gradient(
+      0deg,
+      var(--lib-rug-2) 0 3px,
+      var(--lib-rug-3) 3px 7px,
+      transparent 7px calc(100% - 7px),
+      var(--lib-rug-3) calc(100% - 7px) calc(100% - 3px),
+      var(--lib-rug-2) calc(100% - 3px)
+    ),
+    repeating-linear-gradient(45deg, transparent 0 14px, rgba(255, 232, 184, 0.13) 14px 16px, transparent 16px 30px);
+  border: 2px solid var(--lib-beam);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 232, 184, 0.18),
+    0 4px 0 var(--lib-wainscot),
+    4px 8px 0 var(--shadow);
+}
+
+.seat-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.desk {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 150px;
+}
+
+/* 体素长桌 */
+.desk-art {
+  position: relative;
+  z-index: 1;
+  max-width: 178px;
+  filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.32));
+}
+
+/* 夜晚桌面的像素光斑(以台灯为中心) */
+.desk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(circle at 68% 38%, var(--desk-light-pool) 0 26px, transparent 26px);
+}
+
+.desk-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 3;
+  padding: 2px 7px;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  line-height: 1.6;
+  color: #ffe9c2;
+  background: var(--lib-wood-3);
+  border: 2px solid var(--lib-beam);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 235, 200, 0.25),
+    0 2px 0 #2a1a0e,
+    2px 4px 0 var(--shadow);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.desk-plant-wrap {
+  position: absolute;
+  left: 17%;
+  top: 10%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.desk-lamp-wrap {
+  position: absolute;
+  right: 15%;
+  top: 2%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* 台灯:白天关闭,夜晚发光(阶梯 box-shadow 光晕 + 像素滤镜) */
+.desk-lamp {
+  filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.25));
+}
+
+:root[data-theme='night'] .desk-lamp-wrap {
+  background: none;
+  box-shadow: none;
+}
+
+/* 夜间台灯的台阶式像素光晕(圆形径向光斑,而非方形底块) */
+:root[data-theme='night'] .desk-lamp-wrap::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 64px;
+  height: 64px;
+  z-index: -1;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    circle,
+    var(--lamp-extra) 0 30%,
+    rgba(255, 220, 120, 0.14) 30% 56%,
+    transparent 56%
+  );
+  pointer-events: none;
+}
+
+:root[data-theme='night'] .desk-lamp {
+  filter: drop-shadow(0 0 5px var(--lamp-glow));
+}
+
+/* --------------------------------------------------------------------------
+   座位:立体键帽块
+   -------------------------------------------------------------------------- */
+.seat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 76px;
+  min-height: 80px;
+  padding: 12px 4px 5px;
+  color: var(--text);
+  background: var(--seat-available);
+  border: 2px solid var(--border);
+  box-shadow:
+    inset 2px 2px 0 var(--px3d-highlight),
+    inset -2px -2px 0 var(--px3d-shade),
+    0 4px 0 var(--seat-side),
+    3px 7px 0 var(--shadow);
+  cursor: pointer;
+  transition: none;
+}
+
+.seat .seat-id {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  padding: 0 2px;
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  line-height: 1.6;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 2px solid var(--border);
+  box-shadow: 1px 2px 0 var(--shadow);
+}
+
+.seat .seat-chair {
+  opacity: 0.95;
+  filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.25));
+}
+
+.seat.available:hover {
+  background: var(--seat-available-hover);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 2px 2px 0 var(--px3d-highlight),
+    inset -2px -2px 0 var(--px3d-shade),
+    0 5px 0 var(--seat-side),
+    4px 9px 0 var(--shadow);
+}
+
+.seat.occupied,
+.seat.occupied:hover {
+  background: var(--seat-occupied);
+}
+
+.seat.self,
+.seat.self:hover {
+  background: var(--seat-self);
+  border-color: var(--accent);
+  --seat-side: var(--accent-side);
+}
+
+.seat:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 2px 2px 0 var(--px3d-highlight),
+    inset -2px -2px 0 var(--px3d-shade),
+    0 1px 0 var(--seat-side),
+    1px 3px 0 var(--shadow);
+}
+
+.seat:focus-visible {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+
+.seat-avatar {
+  filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.2));
+}
+
+.seat-name {
+  max-width: 64px;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 夜晚头像投影,增强夜间可见度(文档 3.7) */
+:root[data-theme='night'] .seat svg {
+  filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.55));
+}
+
+/* --------------------------------------------------------------------------
+   底部状态栏
+   -------------------------------------------------------------------------- */
+.room-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+}
+
+.status-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.status-count {
+  padding: 3px 8px;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border: 2px solid var(--border);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.3),
+    0 3px 0 var(--accent-side),
+    2px 5px 0 var(--shadow);
+  white-space: nowrap;
+}
+
+.status-text {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.status-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* --------------------------------------------------------------------------
+   响应式
+   -------------------------------------------------------------------------- */
+@media (max-width: 900px) {
+  .room-shelf {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .room-wall {
+    min-height: 150px;
+  }
+
+  .room-sign {
+    display: none;
+  }
+
+  .room-window {
+    top: 14px;
+  }
+
+  .window-frame {
+    width: 158px;
+    height: 98px;
+  }
+
+  .room-floor {
+    padding: 16px 12px 22px;
+  }
+
+  .room-stage {
+    min-width: 760px;
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "mystudyroom",
+  "private": true,
+  "version": "0.1.0",
+  "description": "像素风自习室模拟网站(React + Vite + Express + Prisma + SQLite)",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c cyan,magenta \"npm run dev -w server\" \"npm run dev -w web\"",
+    "dev:server": "npm run dev -w server",
+    "dev:web": "npm run dev -w web",
+    "build": "npm run build -w server && npm run build -w web",
+    "db:push": "npm run db:push -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

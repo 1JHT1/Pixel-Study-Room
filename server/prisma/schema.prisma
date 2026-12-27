@@ -1,0 +1,85 @@
+// 像素风自习室数据模型
+// 文档 4.3 数据模型:users / avatars / seats / study_sessions / session_metrics
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String         @id @default(uuid())
+  username        String
+  email           String         @unique
+  passwordHash    String         @map("password_hash")
+  defaultAvatarId String?        @map("default_avatar_id")
+  themePref       String         @default("day") @map("theme_pref")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  avatars         Avatar[]
+  sessions        StudySession[]
+
+  @@map("users")
+}
+
+model Avatar {
+  id         String   @id @default(uuid())
+  userId     String   @map("user_id")
+  configJson String   @map("config_json")
+  isDefault  Boolean  @default(true) @map("is_default")
+  createdAt  DateTime @default(now()) @map("created_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("avatars")
+}
+
+model Seat {
+  id      String @id
+  tableId String @map("table_id")
+  side    String
+  index   Int
+  x       Int
+  y       Int
+
+  @@map("seats")
+}
+
+model StudySession {
+  id             String          @id @default(uuid())
+  userId         String          @map("user_id")
+  seatId         String          @map("seat_id")
+  avatarConfig   String          @map("avatar_config")
+  startAt        DateTime        @map("start_at")
+  endAt          DateTime?       @map("end_at")
+  plannedMinutes Int             @map("planned_minutes")
+  actualMinutes  Int             @default(0) @map("actual_minutes")
+  goalText       String          @default("") @map("goal_text")
+  tasksPlanned   Int             @default(0) @map("tasks_planned")
+  tasksDone      Int             @default(0) @map("tasks_done")
+  focusSegments  Int             @default(0) @map("focus_segments")
+  hasReview      Boolean         @default(false) @map("has_review")
+  noteWords      Int             @default(0) @map("note_words")
+  isNight        Boolean         @default(false) @map("is_night")
+  status         String          @default("active")
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metrics        SessionMetric[]
+
+  @@index([userId, status])
+  @@index([seatId, status])
+  @@map("study_sessions")
+}
+
+model SessionMetric {
+  id        String       @id @default(uuid())
+  sessionId String       @map("session_id")
+  dimension String
+  rawValue  Float        @map("raw_value")
+  score     Float
+  session   StudySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("session_metrics")
+}

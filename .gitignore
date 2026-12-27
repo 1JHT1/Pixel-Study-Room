@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+.idea/
+
+# env / database
+server/.env
+server/.env.local
+!server/.env.example
+server/prisma/*.db
+server/prisma/*.db-journal
+server/dist/
+web/dist/
