@@ -1,12 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
-import type { RoomLayout, SeatState, StudySession } from '../api/types';
+import {
+  ACHIEVEMENT_BOARD_SLOTS,
+  type Achievement,
+  type RoomLayout,
+  type SeatState,
+  type StudySession,
+} from '../api/types';
+import { AchievementModal } from '../components/AchievementModal';
 import { CalendarModal } from '../components/CalendarModal';
 import { EnterModal } from '../components/EnterModal';
 import { PixelSprite } from '../components/PixelSprite';
 import { TableUnit } from '../components/TableUnit';
 import { TopBar } from '../components/TopBar';
+import { getBadge } from '../pixel/badges';
 import { CLOCK_ART, MOON_ART, STAR_ART, SUN_ART } from '../pixel/sprites';
 import { BOOKSHELF_ART } from '../pixel/voxelSprites';
 import { useAuthStore } from '../store/authStore';
@@ -29,6 +37,8 @@ export function RoomPage() {
   const [loadError, setLoadError] = useState('');
   const [selectedSeat, setSelectedSeat] = useState<SeatState | null>(null);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [achievementOpen, setAchievementOpen] = useState(false);
+  const [achievements, setAchievements] = useState<Achievement[] | null>(null);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | null>(null);
   const today = new Date();
@@ -55,6 +65,19 @@ export function RoomPage() {
       if (!silent) setLoadError(err instanceof Error ? err.message : '加载自习室失败');
     }
   }, []);
+
+  const loadAchievements = useCallback(async () => {
+    try {
+      const data = await api<{ achievements: Achievement[] }>('/api/achievements');
+      setAchievements(data.achievements);
+    } catch {
+      // 成就栏加载失败时不阻塞自习室;打开成就栏弹窗后可点击重新加载
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAchievements();
+  }, [loadAchievements]);
 
   useEffect(() => {
     void loadLayout();
@@ -95,6 +118,15 @@ export function RoomPage() {
   const rightTables = tableGroups.filter((t) => RIGHT_TABLES.includes(t.id));
   const myActive = layout?.myActiveSession ?? null;
   const occupiedCount = layout ? layout.seats.filter((s) => s.occupied !== null).length : 0;
+
+  const achievementSlots = useMemo(() => {
+    const map = new Map<number, Achievement>();
+    for (const item of achievements ?? []) {
+      if (!item.stored && item.slot !== null) map.set(item.slot, item);
+    }
+    return map;
+  }, [achievements]);
+  const litAchievements = (achievements ?? []).filter((a) => a.lit).length;
 
   const handleSeatClick = (seat: SeatState) => {
     const occ = seat.occupied;
@@ -153,6 +185,33 @@ export function RoomPage() {
               <span className="calendar-day">{today.getDate()}</span>
               <span className="calendar-week">{WEEKDAY_LABELS[today.getDay()]}</span>
               <span className="calendar-hint">点击开日历</span>
+            </button>
+            <button
+              type="button"
+              className="room-achievements"
+              onClick={() => {
+                setAchievementOpen(true);
+                void loadAchievements();
+              }}
+              aria-label="打开成就栏:添加成就、点亮像素徽章、查看宝箱"
+              title="点击打开成就栏:添加成就 / 点亮像素徽章 / 宝箱"
+            >
+              <span className="room-ach-head">
+                <span className="room-ach-title">成就栏</span>
+                <span className="room-ach-count">亮{litAchievements}</span>
+              </span>
+              <span className="room-ach-grid" aria-hidden="true">
+                {Array.from({ length: ACHIEVEMENT_BOARD_SLOTS }, (_, slot) => {
+                  const item = achievementSlots.get(slot);
+                  if (!item) return <span key={slot} className="room-ach-slot empty" />;
+                  return (
+                    <span key={slot} className={`room-ach-slot ${item.lit ? 'lit' : 'unlit'}`}>
+                      <PixelSprite art={getBadge(item.badgeType).art} size={14} />
+                    </span>
+                  );
+                })}
+              </span>
+              <span className="room-ach-hint">点击管理徽章</span>
             </button>
             <div className="room-window" aria-hidden="true">
               <div className="window-frame">
@@ -259,6 +318,15 @@ export function RoomPage() {
       </main>
 
       {calendarOpen && <CalendarModal onClose={() => setCalendarOpen(false)} />}
+
+      {achievementOpen && (
+        <AchievementModal
+          achievements={achievements}
+          onAchievementsChange={setAchievements}
+          onReload={loadAchievements}
+          onClose={() => setAchievementOpen(false)}
+        />
+      )}
 
       {selectedSeat && (
         <EnterModal

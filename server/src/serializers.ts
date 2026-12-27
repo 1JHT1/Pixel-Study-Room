@@ -1,4 +1,4 @@
-import type { Avatar, DailyTask, SessionMetric, StudySession, User } from '@prisma/client';
+import type { Achievement, Avatar, DailyTask, SessionMetric, StudySession, User } from '@prisma/client';
 import { avatarConfigSchema, DEFAULT_AVATAR, type AvatarConfig } from './validation';
 
 /** 安全解析头像配置(读取数据库 JSON 时兜底为默认形象) */
@@ -72,5 +72,18 @@ export function serializeTask(task: DailyTask) {
     done: task.done,
     completedAt: task.completedAt ? task.completedAt.toISOString() : null,
     createdAt: task.createdAt.toISOString(),
+  };
+}
+
+export function serializeAchievement(a: Achievement) {
+  return {
+    id: a.id,
+    title: a.title,
+    badgeType: a.badgeType,
+    lit: a.lit,
+    litAt: a.litAt ? a.litAt.toISOString() : null,
+    stored: a.stored,
+    slot: a.slot,
+    createdAt: a.createdAt.toISOString(),
   };
 }

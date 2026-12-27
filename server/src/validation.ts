@@ -100,3 +100,15 @@ export const taskRangeSchema = z
   })
   .refine((v) => v.from <= v.to, { message: '开始日期不能晚于结束日期' })
   .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 86400000 <= 366, { message: '日期范围最多一年' });
+
+// ---------------------------------------------------------------------------
+// 成就栏(墙上成就栏 / 像素徽章 / 宝箱)
+// ---------------------------------------------------------------------------
+export const createAchievementSchema = z.object({
+  title: z.string().trim().min(1, '请输入成就内容').max(60, '成就内容最多 60 字'),
+});
+
+export const achievementActionSchema = z.object({
+  action: z.enum(['light', 'store', 'retrieve', 'hang']),
+});
+export type AchievementAction = z.infer<typeof achievementActionSchema>;

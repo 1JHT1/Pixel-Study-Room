@@ -3,6 +3,7 @@ import cookieParser from 'cookie-parser';
 import { ZodError } from 'zod';
 import { config, prisma } from './db';
 import { HttpError } from './http';
+import { achievementsRouter } from './routes/achievements';
 import { authRouter } from './routes/auth';
 import { avatarRouter } from './routes/avatar';
 import { roomRouter } from './routes/room';
@@ -28,6 +29,7 @@ app.use('/api/room', roomRouter);
 app.use('/api/sessions', sessionsRouter);
 app.use('/api/stats', statsRouter);
 app.use('/api/tasks', tasksRouter);
+app.use('/api/achievements', achievementsRouter);
 
 // API 404
 app.use('/api', (_req, res) => {

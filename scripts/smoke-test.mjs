@@ -299,4 +299,122 @@ console.log('10) 每日任务(墙上日历):添加 / 切换完成 / 按天查看
   assert(otherUser.status === 200 && otherUser.data.tasks.length === 0, '任务按用户隔离:其他用户看不到 A 的任务');
 }
 
+console.log('11) 成就栏徽章(随机像素徽章 / 2 行 × 5 挂栏 / 点亮 / 宝箱 / 取出挂回)');
+{
+  const d = new Client();
+  const userD = { username: `td_${stamp}`, email: `d_${stamp}@test.com`, password: 'secret123' };
+  const regD = await d.call('POST', '/api/auth/register', userD);
+  assert(regD.status === 201, '用户 D 注册成功');
+
+  const init = await d.call('GET', '/api/achievements');
+  assert(init.status === 200 && init.data.achievements.length === 0, '新用户成就栏为空');
+  assert(init.data.boardSlots === 10 && init.data.chestCapacity === 100, '返回 2 行 × 5 共 10 个槽位与宝箱容量 100');
+
+  const anonAch = new Client();
+  const unauthAch = await anonAch.call('GET', '/api/achievements');
+  assert(unauthAch.status === 401, '未登录访问成就接口返回 401');
+  const emptyTitle = await d.call('POST', '/api/achievements', { title: '   ' });
+  assert(emptyTitle.status === 400 && emptyTitle.data.code === 'VALIDATION_ERROR', '空成就内容返回 400');
+
+  // 连续创建 12 个成就:前 10 个依次挂上 0..9 槽位,后 2 个进入未挂出列表
+  const created = [];
+  const badgeTypes = new Set();
+  for (let i = 1; i <= 12; i += 1) {
+    const r = await d.call('POST', '/api/achievements', { title: `成就 ${i}` });
+    assert(r.status === 201, `创建第 ${i} 个成就成功`);
+    const ach = r.data.achievement;
+    created.push(ach);
+    badgeTypes.add(ach.badgeType);
+    assert(Number.isInteger(ach.badgeType) && ach.badgeType >= 0 && ach.badgeType < 10, `第 ${i} 个成就随机到 0..9 徽章`);
+    assert(ach.lit === false && ach.stored === false, `第 ${i} 个成就默认未点亮、不在宝箱`);
+    assert(ach.slot === (i <= 10 ? i - 1 : null), i <= 10 ? `第 ${i} 个成就挂在槽位 ${i - 1}` : `挂栏满后第 ${i} 个成就进入未挂出列表`);
+  }
+  assert(badgeTypes.size >= 2, '多次创建随机出不同徽章(非固定)');
+  assert(
+    created.filter((x) => x.slot !== null).map((x) => x.slot).sort((x, y) => x - y).join(',') === '0,1,2,3,4,5,6,7,8,9',
+    '2 行 × 5 共 10 个槽位全部占满且不重复',
+  );
+
+  const first = created[0];
+  const second = created[1];
+  const pendingA = created[10];
+
+  const forbiddenLight = await b.call('PATCH', `/api/achievements/${first.id}`, { action: 'light' });
+  assert(forbiddenLight.status === 403 && forbiddenLight.data.code === 'FORBIDDEN', '他人不能点亮成就(越权防护)');
+  const forbiddenStore = await b.call('PATCH', `/api/achievements/${first.id}`, { action: 'store' });
+  assert(forbiddenStore.status === 403, '他人不能存放成就(越权防护)');
+  const missing = await d.call('PATCH', '/api/achievements/not-exist-id', { action: 'light' });
+  assert(missing.status === 404 && missing.data.code === 'ACHIEVEMENT_NOT_FOUND', '操作不存在的成就返回 404');
+  const badAction = await d.call('PATCH', `/api/achievements/${first.id}`, { action: 'sell' });
+  assert(badAction.status === 400, '非法 action 返回 400');
+
+  const storeUnlit = await d.call('PATCH', `/api/achievements/${first.id}`, { action: 'store' });
+  assert(storeUnlit.status === 409 && storeUnlit.data.code === 'NOT_LIT', '未点亮的灰色徽章不能存入宝箱');
+
+  const light = await d.call('PATCH', `/api/achievements/${first.id}`, { action: 'light' });
+  assert(light.status === 200 && light.data.achievement.lit === true, '点亮成就徽章成功');
+  assert(
+    typeof light.data.achievement.litAt === 'string' && !Number.isNaN(Date.parse(light.data.achievement.litAt)),
+    '点亮后记录 litAt 时间',
+  );
+  assert(light.data.achievement.slot === 0 && light.data.achievement.stored === false, '点亮后徽章仍留在槽位 0');
+  const lightAgain = await d.call('PATCH', `/api/achievements/${first.id}`, { action: 'light' });
+  assert(lightAgain.status === 200 && lightAgain.data.achievement.lit === true, '重复点亮幂等返回成功');
+  const hangHung = await d.call('PATCH', `/api/achievements/${first.id}`, { action: 'hang' });
+  assert(hangHung.status === 409 && hangHung.data.code === 'ALREADY_HUNG', '已挂在成就栏的徽章不能重复挂');
+
+  const hangFull = await d.call('PATCH', `/api/achievements/${pendingA.id}`, { action: 'hang' });
+  assert(hangFull.status === 409 && hangFull.data.code === 'BOARD_FULL', '挂栏已满时挂上徽章返回 409 BOARD_FULL');
+
+  const storeFirst = await d.call('PATCH', `/api/achievements/${first.id}`, { action: 'store' });
+  assert(
+    storeFirst.status === 200 && storeFirst.data.achievement.stored === true && storeFirst.data.achievement.slot === null,
+    '已点亮徽章存入宝箱后腾出槽位',
+  );
+  const storeAgain = await d.call('PATCH', `/api/achievements/${first.id}`, { action: 'store' });
+  assert(storeAgain.status === 409 && storeAgain.data.code === 'ALREADY_STORED', '已在宝箱中的徽章不能重复存放');
+  const retrieveNotStored = await d.call('PATCH', `/api/achievements/${second.id}`, { action: 'retrieve' });
+  assert(retrieveNotStored.status === 409 && retrieveNotStored.data.code === 'NOT_STORED', '不在宝箱中的徽章不能取出');
+
+  const hangPending = await d.call('PATCH', `/api/achievements/${pendingA.id}`, { action: 'hang' });
+  assert(hangPending.status === 200 && hangPending.data.achievement.slot === 0, '未挂出的徽章可挂到空出的槽位 0');
+
+  const retrieveFull = await d.call('PATCH', `/api/achievements/${first.id}`, { action: 'retrieve' });
+  assert(retrieveFull.status === 409 && retrieveFull.data.code === 'BOARD_FULL', '成就栏挂满时取出宝箱徽章返回 409 BOARD_FULL');
+
+  const lightSecond = await d.call('PATCH', `/api/achievements/${second.id}`, { action: 'light' });
+  assert(lightSecond.status === 200 && lightSecond.data.achievement.lit === true, '点亮第二个成就徽章');
+  const storeSecond = await d.call('PATCH', `/api/achievements/${second.id}`, { action: 'store' });
+  assert(storeSecond.status === 200 && storeSecond.data.achievement.stored === true, '第二个已点亮徽章存入宝箱,腾出槽位 1');
+
+  const retrieve = await d.call('PATCH', `/api/achievements/${first.id}`, { action: 'retrieve' });
+  assert(
+    retrieve.status === 200 && retrieve.data.achievement.stored === false && retrieve.data.achievement.slot === 1,
+    '宝箱中的徽章可取出并重新挂回空槽位 1',
+  );
+  const listD = await d.call('GET', '/api/achievements');
+  assert(listD.data.achievements.length === 12, '全部 12 个成就均保留');
+  assert(
+    listD.data.achievements.filter((x) => x.stored).map((x) => x.id).join(',') === second.id,
+    '宝箱中现有且仅有 1 个徽章(第二个)',
+  );
+
+  // 宝箱容量上限 100:再创建 100 个成就,全部点亮并尝试存入宝箱
+  let fullHit = null;
+  let storedNew = 0;
+  for (let i = 1; i <= 100; i += 1) {
+    const made = await d.call('POST', '/api/achievements', { title: `容量测试 ${i}` });
+    const id = made.data.achievement.id;
+    await d.call('PATCH', `/api/achievements/${id}`, { action: 'light' });
+    const st = await d.call('PATCH', `/api/achievements/${id}`, { action: 'store' });
+    if (st.status === 200) storedNew += 1;
+    else fullHit = st;
+  }
+  assert(storedNew === 99, '宝箱已存 1 个时可再存入 99 个(共 100)');
+  assert(fullHit?.status === 409 && fullHit.data.code === 'CHEST_FULL', '宝箱满 100 个后再存放返回 409 CHEST_FULL');
+  const listFull = await d.call('GET', '/api/achievements');
+  assert(listFull.data.achievements.filter((x) => x.stored).length === 100, '宝箱内徽章数量停留在容量上限 100');
+  assert(listFull.data.achievements.length === 112, '超过挂栏的徽章仍保留在成就列表中');
+}
+
 console.log(`\n全部通过: ${passed} 项断言`);

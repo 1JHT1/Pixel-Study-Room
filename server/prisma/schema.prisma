@@ -21,6 +21,7 @@ model User {
   avatars         Avatar[]
   sessions        StudySession[]
   dailyTasks      DailyTask[]
+  achievements    Achievement[]
 
   @@map("users")
 }
@@ -99,4 +100,22 @@ model DailyTask {
 
   @@index([userId, date])
   @@map("daily_tasks")
+}
+
+// 成就徽章(自习室墙上成就栏):创建时随机生成 10 种像素徽章之一
+// slot 0..9 表示挂在成就栏 2 行 × 5 列的槽位上(0-4 第一行,5-9 第二行);stored=true 表示存放在右下角宝箱中
+model Achievement {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  title     String
+  badgeType Int       @map("badge_type")
+  lit       Boolean   @default(false)
+  litAt     DateTime? @map("lit_at")
+  stored    Boolean   @default(false)
+  slot      Int?
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("achievements")
 }

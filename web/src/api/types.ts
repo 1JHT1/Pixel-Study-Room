@@ -99,6 +99,23 @@ export interface RoomLayout {
   serverTime: string;
 }
 
+/** 成就栏可挂徽章位:2 行 × 5 列共 10 个 */
+export const ACHIEVEMENT_BOARD_SLOTS = 10;
+/** 成就栏右下角宝箱初始容量 */
+export const ACHIEVEMENT_CHEST_CAPACITY = 100;
+
+/** 成就徽章:创建时随机生成 10 种像素徽章之一;lit 点亮 / stored 存放于宝箱 / slot 挂载槽位 0..9 */
+export interface Achievement {
+  id: string;
+  title: string;
+  badgeType: number;
+  lit: boolean;
+  litAt: string | null;
+  stored: boolean;
+  slot: number | null;
+  createdAt: string;
+}
+
 export interface RadarDimension {
   key: string;
   label: string;
