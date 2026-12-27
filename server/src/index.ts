@@ -8,6 +8,7 @@ import { avatarRouter } from './routes/avatar';
 import { roomRouter } from './routes/room';
 import { sessionsRouter } from './routes/sessions';
 import { statsRouter } from './routes/stats';
+import { tasksRouter } from './routes/tasks';
 import { ensureSeatSeed } from './seed';
 
 const app = express();
@@ -26,6 +27,7 @@ app.use('/api/avatar', avatarRouter);
 app.use('/api/room', roomRouter);
 app.use('/api/sessions', sessionsRouter);
 app.use('/api/stats', statsRouter);
+app.use('/api/tasks', tasksRouter);
 
 // API 404
 app.use('/api', (_req, res) => {

@@ -59,9 +59,21 @@ export interface StudySession {
   focusSegments: number;
   hasReview: boolean;
   noteWords: number;
+  noteText: string;
   isNight: boolean;
   status: 'active' | 'finished';
   metrics?: Metric[];
+}
+
+/** 每日任务(自习室墙上日历):按本地日期 YYYY-MM-DD 归档 */
+export interface DailyTask {
+  id: string;
+  /** 用户本地日期 YYYY-MM-DD */
+  date: string;
+  title: string;
+  done: boolean;
+  completedAt: string | null;
+  createdAt: string;
 }
 
 export interface SeatOccupant {

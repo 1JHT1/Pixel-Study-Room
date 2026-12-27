@@ -77,7 +77,7 @@ export function StudyPage() {
     try {
       const data = await api<{ session: StudySession }>('/api/room/leave', {
         method: 'POST',
-        body: { sessionId, tasksDone, focusSegments, hasReview, noteWords },
+        body: { sessionId, tasksDone, focusSegments, hasReview, noteWords, noteText },
       });
       setActiveSession(null);
       navigate('/stats', { replace: true, state: { finishedSession: data.session } });

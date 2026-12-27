@@ -21,3 +21,42 @@ export function formatDateTime(iso: string): string {
 export function formatHour(hour: number): string {
   return `${pad2(hour)}:00`;
 }
+
+// ---------------------------------------------------------------------------
+// 日历 / 每日任务(墙上日历弹窗)
+// ---------------------------------------------------------------------------
+
+/** 星期名称,索引同 Date.getDay()(0=周日) */
+export const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
+
+/** Date -> 本地日期 YYYY-MM-DD */
+export function toDateKey(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+/** 月份元信息(month 为 0-11):天数、首日相对周一的偏移(0=周一)与起止日期 */
+export function monthRange(year: number, month: number) {
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
+  return {
+    daysInMonth,
+    firstWeekday,
+    from: `${year}-${pad2(month + 1)}-01`,
+    to: `${year}-${pad2(month + 1)}-${pad2(daysInMonth)}`,
+  };
+}
+
+/** YYYY-MM-DD -> M月D日 周X */
+export function formatDateLabel(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (Number.isNaN(dt.getTime())) return key;
+  return `${m}月${d}日 ${WEEKDAY_LABELS[dt.getDay()]}`;
+}
+
+/** ISO 时间 -> HH:mm(任务完成时间) */
+export function formatClock(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}

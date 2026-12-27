@@ -115,6 +115,11 @@ roomRouter.post(
     const endAt = new Date();
     const actualMinutes = Math.max(1, Math.round((endAt.getTime() - session.startAt.getTime()) / 60000));
 
+    // 复盘笔记原文存在 noteText 中时以原文为准,重新计算字数与是否有复盘(兼容只传 hasReview/noteWords 的旧客户端)
+    const noteText = data.noteText.trim();
+    const hasReview = noteText.length > 0 ? true : data.hasReview;
+    const noteWords = noteText.length > 0 ? noteText.replace(/\s/g, '').length : data.noteWords;
+
     const ctx = await loadMetricContext(userId, session.startAt);
     const metrics = computeSessionMetrics(
       {
@@ -125,8 +130,8 @@ roomRouter.post(
         tasksPlanned: session.tasksPlanned,
         tasksDone: data.tasksDone,
         focusSegments: data.focusSegments,
-        hasReview: data.hasReview,
-        noteWords: data.noteWords,
+        hasReview,
+        noteWords,
       },
       ctx,
     );
@@ -139,8 +144,9 @@ roomRouter.post(
           actualMinutes,
           tasksDone: data.tasksDone,
           focusSegments: data.focusSegments,
-          hasReview: data.hasReview,
-          noteWords: data.noteWords,
+          hasReview,
+          noteWords,
+          noteText,
           status: 'finished',
         },
       }),

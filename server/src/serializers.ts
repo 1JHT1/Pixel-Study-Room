@@ -1,4 +1,4 @@
-import type { Avatar, SessionMetric, StudySession, User } from '@prisma/client';
+import type { Avatar, DailyTask, SessionMetric, StudySession, User } from '@prisma/client';
 import { avatarConfigSchema, DEFAULT_AVATAR, type AvatarConfig } from './validation';
 
 /** 安全解析头像配置(读取数据库 JSON 时兜底为默认形象) */
@@ -57,8 +57,20 @@ export function serializeSession(session: StudySession, metrics?: SessionMetric[
     focusSegments: session.focusSegments,
     hasReview: session.hasReview,
     noteWords: session.noteWords,
+    noteText: session.noteText,
     isNight: session.isNight,
     status: session.status,
     metrics: metrics ? metrics.map(serializeMetric) : undefined,
+  };
+}
+
+export function serializeTask(task: DailyTask) {
+  return {
+    id: task.id,
+    date: task.date,
+    title: task.title,
+    done: task.done,
+    completedAt: task.completedAt ? task.completedAt.toISOString() : null,
+    createdAt: task.createdAt.toISOString(),
   };
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { RoomLayout, SeatState, StudySession } from '../api/types';
+import { CalendarModal } from '../components/CalendarModal';
 import { EnterModal } from '../components/EnterModal';
 import { PixelSprite } from '../components/PixelSprite';
 import { TableUnit } from '../components/TableUnit';
@@ -9,6 +10,7 @@ import { TopBar } from '../components/TopBar';
 import { CLOCK_ART, MOON_ART, STAR_ART, SUN_ART } from '../pixel/sprites';
 import { BOOKSHELF_ART } from '../pixel/voxelSprites';
 import { useAuthStore } from '../store/authStore';
+import { WEEKDAY_LABELS } from '../utils/format';
 
 const POLL_INTERVAL_MS = 8000;
 const LEFT_TABLES = ['A', 'B', 'C'];
@@ -26,8 +28,10 @@ export function RoomPage() {
   const [layout, setLayout] = useState<RoomLayout | null>(null);
   const [loadError, setLoadError] = useState('');
   const [selectedSeat, setSelectedSeat] = useState<SeatState | null>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | null>(null);
+  const today = new Date();
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -134,6 +138,22 @@ export function RoomPage() {
             <div className="room-shelf shelf-right" aria-hidden="true">
               <PixelSprite art={BOOKSHELF_ART} size={64} className="shelf-art" style={{ width: 52, height: 'auto' }} />
             </div>
+            <button
+              type="button"
+              className="room-calendar"
+              onClick={() => setCalendarOpen(true)}
+              aria-label="打开日历:添加每日任务、查看每日完成记录或进入学习统计"
+              title="点击打开日历:添加当日任务 / 回看每日完成记录 / 进入学习统计"
+            >
+              <span className="calendar-rings" aria-hidden="true">
+                <span className="calendar-ring" />
+                <span className="calendar-ring" />
+              </span>
+              <span className="calendar-head">{today.getMonth() + 1} 月</span>
+              <span className="calendar-day">{today.getDate()}</span>
+              <span className="calendar-week">{WEEKDAY_LABELS[today.getDay()]}</span>
+              <span className="calendar-hint">点击开日历</span>
+            </button>
             <div className="room-window" aria-hidden="true">
               <div className="window-frame">
                 <div className="window-pane">
@@ -237,6 +257,8 @@ export function RoomPage() {
           </div>
         </div>
       </main>
+
+      {calendarOpen && <CalendarModal onClose={() => setCalendarOpen(false)} />}
 
       {selectedSeat && (
         <EnterModal

@@ -16,6 +16,7 @@ export function StatsPage() {
 
   const [sessions, setSessions] = useState<StudySession[] | null>(null);
   const [sessionsError, setSessionsError] = useState('');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const location = useLocation();
   const finishedSession =
@@ -199,32 +200,67 @@ export function StatsPage() {
           {sessions && sessions.length === 0 && <p className="muted">还没有已结束的自习记录。</p>}
           {sessions && sessions.length > 0 && (
             <div className="history-list">
-              {sessions.map((s) => (
-                <article className="history-item" key={s.id}>
-                  <div className="history-top">
-                    <span className="history-seat pixel-panel">{s.seatId} 座</span>
-                    <span className="history-time">{formatDateTime(s.startAt)}</span>
-                    <span className={`badge ${s.isNight ? 'badge-night' : 'badge-day'}`}>
-                      {s.isNight ? '夜晚' : '白天'}
-                    </span>
-                  </div>
-                  <p className="history-goal">{s.goalText || '未填写学习目标'}</p>
-                  <div className="history-stats">
-                    <span className="history-stat">
-                      <strong>{s.actualMinutes}</strong> / {s.plannedMinutes} 分钟
-                    </span>
-                    <span className="history-stat">
-                      任务 <strong>{s.tasksDone}</strong>/{s.tasksPlanned}
-                    </span>
-                    <span className="history-stat">
-                      专注 <strong>{s.focusSegments}</strong> 段
-                    </span>
-                    <span className="history-stat">
-                      {s.hasReview ? `复盘 ${s.noteWords} 字` : '未复盘'}
-                    </span>
-                  </div>
-                </article>
-              ))}
+              {sessions.map((s) => {
+                const open = expandedId === s.id;
+                const detailId = `history-detail-${s.id}`;
+                return (
+                  <article className={`history-item${open ? ' expanded' : ''}`} key={s.id}>
+                    <button
+                      type="button"
+                      className="history-toggle"
+                      aria-expanded={open}
+                      aria-controls={detailId}
+                      onClick={() => setExpandedId(open ? null : s.id)}
+                    >
+                      <span className="history-top">
+                        <span className="history-seat pixel-panel">{s.seatId} 座</span>
+                        <span className="history-time">{formatDateTime(s.startAt)}</span>
+                        <span className={`badge ${s.isNight ? 'badge-night' : 'badge-day'}`}>
+                          {s.isNight ? '夜晚' : '白天'}
+                        </span>
+                        <span className="history-more">{open ? '收起 ▴' : '查看复盘 ▾'}</span>
+                      </span>
+                      <span className="history-goal">{s.goalText || '未填写学习目标'}</span>
+                      <span className="history-stats">
+                        <span className="history-stat">
+                          <strong>{s.actualMinutes}</strong> / {s.plannedMinutes} 分钟
+                        </span>
+                        <span className="history-stat">
+                          任务 <strong>{s.tasksDone}</strong>/{s.tasksPlanned}
+                        </span>
+                        <span className="history-stat">
+                          专注 <strong>{s.focusSegments}</strong> 段
+                        </span>
+                        <span className="history-stat">
+                          {s.hasReview ? `复盘 ${s.noteWords} 字` : '未复盘'}
+                        </span>
+                      </span>
+                    </button>
+                    {open && (
+                      <div className="history-detail" id={detailId}>
+                        <div className="history-detail-head">
+                          <span className="history-detail-title">复盘笔记</span>
+                          <span className="muted small">{s.hasReview ? `${s.noteWords} 字` : '未复盘'}</span>
+                        </div>
+                        {s.noteText.trim() ? (
+                          <p className="history-review">{s.noteText}</p>
+                        ) : (
+                          <p className="history-review history-review-empty">
+                            {s.hasReview
+                              ? '这条记录保存于复盘原文功能上线前,只记录了字数,没有保存原文。'
+                              : '本次自习没有填写复盘笔记。'}
+                          </p>
+                        )}
+                        <p className="history-detail-meta muted small">
+                          结束于 {s.endAt ? formatDateTime(s.endAt) : '—'}
+                          {s.tasksPlanned > 0 ? ` · 任务 ${s.tasksDone}/${s.tasksPlanned}` : ''}
+                          {` · 专注 ${s.focusSegments} 段`}
+                        </p>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>

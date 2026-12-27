@@ -118,7 +118,9 @@ console.log('5) 座位布局');
   assert(tableA.length === 4, '每张桌子 4 个座位');
   assert(tableA.filter((s) => s.side === 'left').length === 2 && tableA.filter((s) => s.side === 'right').length === 2, '每桌左右两侧各 2 座');
   assert(tableA.map((s) => s.id).sort().join(',') === 'A1,A2,A3,A4', 'A 桌编号 A1-A4');
-  assert(layout.data.seats.every((s) => s.occupied === null), '初始所有座位空闲');
+  // 不断言全部座位空闲:数据库里可能已有其他用户正在进行中的自习;只要求后续测试用到的 A1 / F4 空闲
+  const smokeSeats = layout.data.seats.filter((s) => s.id === 'A1' || s.id === 'F4');
+  assert(smokeSeats.every((s) => s.occupied === null), '冒烟测试用座位 A1 / F4 初始空闲');
 }
 
 console.log('6) 进入 / 占座冲突 / 离开');
@@ -161,14 +163,23 @@ console.log('7) B 进入另一座位并结束');
   assert(leaveB.status === 200 && leaveB.data.session.status === 'finished', 'B 结束自习,记录 finished');
   assert(leaveB.data.metrics.length === 8, '结束自习生成 8 条维度指标');
   assert(leaveB.data.session.actualMinutes >= 1, '实际时长至少 1 分钟');
+  assert(
+    leaveB.data.session.noteText === '' && leaveB.data.session.hasReview === true,
+    '未传 noteText 时兼容旧的 hasReview/noteWords 参数',
+  );
 }
 
 console.log('8) 结束 A 的自习并验证统计');
 {
+  // 构造恰好 500 个非空白字符的复盘笔记,便于沿用下方「知识产出 50」等断言
+  const reviewHead = '今天完成了高数第三章习题,弄懂了拉格朗日中值定理的证明思路。\n明天计划复习泰勒公式。';
+  const reviewText = reviewHead + '好'.repeat(500 - reviewHead.replace(/\s/g, '').length);
   const leave = await a.call('POST', '/api/room/leave', {
-    sessionId, tasksDone: 2, focusSegments: 2, hasReview: true, noteWords: 500,
+    sessionId, tasksDone: 2, focusSegments: 2, hasReview: false, noteWords: 0, noteText: reviewText,
   });
   assert(leave.status === 200 && leave.data.session.status === 'finished', 'A 结束自习成功');
+  assert(leave.data.session.noteText === reviewText, '复盘笔记原文已保存(noteText)');
+  assert(leave.data.session.hasReview === true && leave.data.session.noteWords === 500, '以复盘原文为准重算字数与是否有复盘');
   const metrics = Object.fromEntries(leave.data.metrics.map((m) => [m.dimension, m]));
   assert(metrics.task_completion?.score === 66.7, '任务完成度 2/3 ≈ 66.7');
   assert(metrics.review_frequency?.score === 100, '有复盘 -> 复盘频率 100');
@@ -181,6 +192,10 @@ console.log('8) 结束 A 的自习并验证统计');
 
   const history = await a.call('GET', '/api/sessions');
   assert(history.data.sessions.length === 1 && history.data.sessions[0].metrics.length === 8, 'GET /api/sessions 返回历史记录与指标');
+  assert(history.data.sessions[0].noteText === reviewText, '历史记录包含复盘笔记原文');
+
+  const detail = await a.call('GET', `/api/sessions/${sessionId}`);
+  assert(detail.status === 200 && detail.data.session.noteText === reviewText, '单条自习详情返回复盘笔记原文');
 
   const radarAll = await a.call('GET', '/api/stats/radar');
   assert(radarAll.status === 200 && radarAll.data.empty === false, '历史雷达图有数据');
@@ -216,6 +231,72 @@ console.log('9) 空数据用户与主题偏好');
   const anon = new Client();
   const unauth = await anon.call('GET', '/api/room/layout');
   assert(unauth.status === 401, '未登录访问布局接口返回 401');
+}
+
+console.log('10) 每日任务(墙上日历):添加 / 切换完成 / 按天查看 / 删除');
+{
+  const range0 = await a.call('GET', '/api/tasks?from=2026-12-01&to=2026-12-31');
+  assert(range0.status === 200 && range0.data.tasks.length === 0, '新用户当月暂无任务');
+
+  const badDate = await a.call('GET', '/api/tasks?from=2026-13-01&to=2026-12-31');
+  assert(badDate.status === 400 && badDate.data.code === 'VALIDATION_ERROR', '非法日期查询返回 400');
+  const badRange = await a.call('GET', '/api/tasks?from=2026-12-31&to=2026-12-01');
+  assert(badRange.status === 400, '起止日期颠倒返回 400');
+
+  const add1 = await a.call('POST', '/api/tasks', { date: '2026-12-27', title: '  背 50 个单词  ' });
+  assert(add1.status === 201 && add1.data.task.title === '背 50 个单词', '为指定日期添加任务(标题自动去首尾空格)');
+  assert(add1.data.task.done === false && add1.data.task.completedAt === null, '新任务默认未完成、无完成时间');
+  const task1Id = add1.data.task.id;
+
+  const addEmpty = await a.call('POST', '/api/tasks', { date: '2026-12-27', title: '   ' });
+  assert(addEmpty.status === 400 && addEmpty.data.code === 'VALIDATION_ERROR', '空任务标题返回 400');
+
+  const add2 = await a.call('POST', '/api/tasks', { date: '2026-12-27', title: '刷高数第三章习题' });
+  const add3 = await a.call('POST', '/api/tasks', { date: '2026-12-26', title: '整理英语错题' });
+  assert(add2.status === 201 && add3.status === 201, '同一天可添加多条任务,也可给其他日期添加任务');
+
+  const range = await a.call('GET', '/api/tasks?from=2026-12-26&to=2026-12-27');
+  assert(range.data.tasks.length === 3, '按日期范围查询返回全部 3 条任务');
+  assert(range.data.tasks[0].date === '2026-12-26' && range.data.tasks[0].title === '整理英语错题', '范围结果按日期升序排列');
+  const day27 = await a.call('GET', '/api/tasks?from=2026-12-27&to=2026-12-27');
+  assert(day27.data.tasks.length === 2 && day27.data.tasks[0].title === '背 50 个单词', '按单日查询返回当天任务(按创建顺序)');
+
+  const forbiddenToggle = await b.call('PATCH', `/api/tasks/${task1Id}`, { done: true });
+  assert(forbiddenToggle.status === 403 && forbiddenToggle.data.code === 'FORBIDDEN', '他人不能切换任务完成状态(越权防护)');
+  const forbiddenDelete = await b.call('DELETE', `/api/tasks/${task1Id}`);
+  assert(forbiddenDelete.status === 403, '他人不能删除任务(越权防护)');
+
+  const badToggle = await a.call('PATCH', `/api/tasks/${task1Id}`, { done: 'yes' });
+  assert(badToggle.status === 400, '非法 done 参数返回 400');
+
+  const done = await a.call('PATCH', `/api/tasks/${task1Id}`, { done: true });
+  assert(done.status === 200 && done.data.task.done === true, '点击切换任务为已完成');
+  assert(
+    typeof done.data.task.completedAt === 'string' && !Number.isNaN(Date.parse(done.data.task.completedAt)),
+    '完成后记录完成时间(completedAt)',
+  );
+  const undone = await a.call('PATCH', `/api/tasks/${task1Id}`, { done: false });
+  assert(undone.data.task.done === false && undone.data.task.completedAt === null, '取消完成会清空完成时间');
+  const doneAgain = await a.call('PATCH', `/api/tasks/${task1Id}`, { done: true });
+  assert(doneAgain.data.task.done === true, '可再次标记为完成');
+
+  const day27After = await a.call('GET', '/api/tasks?from=2026-12-27&to=2026-12-27');
+  const doneCount = day27After.data.tasks.filter((t) => t.done).length;
+  assert(doneCount === 1 && day27After.data.tasks.length === 2, '按天查询可回看当天完成情况(1/2 已完成)');
+
+  const del = await a.call('DELETE', `/api/tasks/${add3.data.task.id}`);
+  assert(del.status === 200 && del.data.ok === true, '删除任务成功');
+  const afterDel = await a.call('GET', '/api/tasks?from=2026-12-26&to=2026-12-27');
+  assert(afterDel.data.tasks.length === 2 && afterDel.data.tasks.every((t) => t.date === '2026-12-27'), '删除后范围查询不再包含该任务');
+  const delMissing = await a.call('DELETE', `/api/tasks/${add3.data.task.id}`);
+  assert(delMissing.status === 404 && delMissing.data.code === 'TASK_NOT_FOUND', '删除已不存在的任务返回 404');
+
+  const anonTasks = new Client();
+  const unauthTasks = await anonTasks.call('GET', '/api/tasks?from=2026-12-01&to=2026-12-31');
+  assert(unauthTasks.status === 401, '未登录访问任务接口返回 401');
+
+  const otherUser = await b.call('GET', '/api/tasks?from=2026-12-01&to=2026-12-31');
+  assert(otherUser.status === 200 && otherUser.data.tasks.length === 0, '任务按用户隔离:其他用户看不到 A 的任务');
 }
 
 console.log(`\n全部通过: ${passed} 项断言`);

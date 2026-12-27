@@ -102,6 +102,113 @@
 }
 
 /* --------------------------------------------------------------------------
+   墙上挂历:显示今天日期,点击打开日历弹窗(添加每日任务 / 回看完成记录 / 统计入口)
+   -------------------------------------------------------------------------- */
+.room-calendar {
+  position: absolute;
+  right: 100px;
+  top: 26px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  width: 92px;
+  padding: 0 6px 8px;
+  font-family: var(--font-pixel);
+  color: #3a2415;
+  background: var(--lib-cream);
+  border: 2px solid var(--lib-beam);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.65),
+    inset -2px -2px 0 rgba(92, 64, 34, 0.28),
+    0 4px 0 var(--lib-wood-3),
+    4px 8px 0 var(--shadow);
+  cursor: pointer;
+  transition: none;
+}
+
+.room-calendar:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.65),
+    inset -2px -2px 0 rgba(92, 64, 34, 0.28),
+    0 6px 0 var(--lib-wood-3),
+    5px 10px 0 var(--shadow);
+}
+
+.room-calendar:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 255, 255, 0.65),
+    inset -2px -2px 0 rgba(92, 64, 34, 0.28),
+    0 2px 0 var(--lib-wood-3),
+    2px 4px 0 var(--shadow);
+}
+
+.room-calendar:focus-visible {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+
+/* 顶部两个挂环 */
+.calendar-rings {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -9px;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 18px;
+  pointer-events: none;
+}
+
+.calendar-ring {
+  width: 10px;
+  height: 16px;
+  background: linear-gradient(90deg, #dedede 0 3px, #a3a3a3 3px 7px, #6f6f6f 7px 10px);
+  border: 2px solid var(--lib-beam);
+  border-bottom: none;
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.3);
+}
+
+.calendar-head {
+  align-self: stretch;
+  margin: 0 -6px 4px;
+  padding: 3px 0 2px;
+  font-size: 9px;
+  line-height: 1.5;
+  color: #fff4e0;
+  background: var(--lib-rug);
+  border-bottom: 2px solid var(--lib-beam);
+  text-align: center;
+}
+
+.calendar-day {
+  font-size: 26px;
+  line-height: 1.25;
+  color: #8a2f2a;
+}
+
+.calendar-week {
+  font-size: 8px;
+  line-height: 1.5;
+  color: #6b4a2c;
+}
+
+.calendar-hint {
+  width: 100%;
+  margin-top: 3px;
+  padding-top: 3px;
+  font-size: 7px;
+  line-height: 1.5;
+  color: #8a6a48;
+  text-align: center;
+  border-top: 2px dashed rgba(92, 64, 34, 0.4);
+}
+
+/* --------------------------------------------------------------------------
    窗户:厚重 3D 木框 + 窗台,白天太阳 / 夜晚月亮星星
    -------------------------------------------------------------------------- */
 .room-window {
@@ -631,6 +738,42 @@
   }
 
   .room-sign {
+    display: none;
+  }
+
+  /* 窄屏:挂历移到左上角并缩小,避开居中的窗户 */
+  .room-calendar {
+    left: 8px;
+    right: auto;
+    top: 20px;
+    width: 68px;
+    padding: 0 4px 5px;
+  }
+
+  .calendar-rings {
+    top: -7px;
+    padding: 0 12px;
+  }
+
+  .calendar-ring {
+    width: 8px;
+    height: 12px;
+  }
+
+  .calendar-head {
+    margin: 0 -4px 2px;
+    font-size: 7px;
+  }
+
+  .calendar-day {
+    font-size: 18px;
+  }
+
+  .calendar-week {
+    font-size: 7px;
+  }
+
+  .calendar-hint {
     display: none;
   }
 

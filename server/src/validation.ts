@@ -68,4 +68,35 @@ export const leaveRoomSchema = z.object({
   focusSegments: z.number().int().min(0).max(100).optional().default(0),
   hasReview: z.boolean().optional().default(false),
   noteWords: z.number().int().min(0).max(200000).optional().default(0),
+  noteText: z.string().max(5000, '复盘笔记最多 5000 字').optional().default(''),
 });
+
+// ---------------------------------------------------------------------------
+// 每日任务(自习室墙上日历)
+// ---------------------------------------------------------------------------
+/** YYYY-MM-DD 日历日期(校验格式与真实存在) */
+const dateKeySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式应为 YYYY-MM-DD')
+  .refine((value) => {
+    const [y, m, d] = value.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }, '日期不存在');
+
+export const createTaskSchema = z.object({
+  date: dateKeySchema,
+  title: z.string().trim().min(1, '请输入任务内容').max(100, '任务内容最多 100 字'),
+});
+
+export const toggleTaskSchema = z.object({
+  done: z.boolean(),
+});
+
+export const taskRangeSchema = z
+  .object({
+    from: dateKeySchema,
+    to: dateKeySchema,
+  })
+  .refine((v) => v.from <= v.to, { message: '开始日期不能晚于结束日期' })
+  .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 86400000 <= 366, { message: '日期范围最多一年' });

@@ -20,6 +20,7 @@ model User {
   createdAt       DateTime       @default(now()) @map("created_at")
   avatars         Avatar[]
   sessions        StudySession[]
+  dailyTasks      DailyTask[]
 
   @@map("users")
 }
@@ -62,6 +63,7 @@ model StudySession {
   focusSegments  Int             @default(0) @map("focus_segments")
   hasReview      Boolean         @default(false) @map("has_review")
   noteWords      Int             @default(0) @map("note_words")
+  noteText       String          @default("") @map("note_text")
   isNight        Boolean         @default(false) @map("is_night")
   status         String          @default("active")
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -82,4 +84,19 @@ model SessionMetric {
 
   @@index([sessionId])
   @@map("session_metrics")
+}
+
+// 每日任务(自习室墙上日历):按用户本地日期 YYYY-MM-DD 归档,记录完成状态与完成时间
+model DailyTask {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  date        String
+  title       String
+  done        Boolean   @default(false)
+  completedAt DateTime? @map("completed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("daily_tasks")
 }
