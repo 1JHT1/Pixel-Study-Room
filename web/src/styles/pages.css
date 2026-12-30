@@ -1153,6 +1153,162 @@
   flex-shrink: 0;
 }
 
+.cal-carry-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cal-carry-hint {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.cal-carry-notice {
+  margin: 0;
+  padding: 5px 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--success);
+  background: var(--panel-2);
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+/* 沿用昨天任务:勾选昨天任务的选择面板 */
+.cal-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg);
+  border: 2px dashed var(--border);
+}
+
+.cal-pick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cal-pick-title {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.cal-pick-ops {
+  display: flex;
+  gap: 6px;
+}
+
+.cal-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 168px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.cal-pick-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  background: var(--panel-2);
+  border: 2px solid var(--border);
+  box-shadow: 2px 2px 0 var(--shadow);
+  cursor: pointer;
+}
+
+.cal-pick-item.is-checked {
+  border-color: var(--accent);
+}
+
+.cal-pick-item.is-disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.cal-pick-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.cal-pick-input:focus-visible + .cal-pick-box {
+  outline: 2px dashed var(--accent);
+  outline-offset: 2px;
+}
+
+.cal-pick-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  line-height: 1;
+  color: var(--accent-contrast);
+  background: var(--bg);
+  border: 2px solid var(--border);
+  box-shadow: inset 2px 2px 0 var(--px3d-shade);
+}
+
+.cal-pick-item.is-checked .cal-pick-box {
+  color: var(--accent-contrast);
+  background: var(--success);
+}
+
+.cal-pick-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.cal-pick-tag {
+  flex-shrink: 0;
+  padding: 1px 4px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.cal-pick-tag.is-done {
+  color: var(--success);
+}
+
+.cal-pick-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.cal-pick-count {
+  margin-right: auto;
+}
+
 .cal-empty {
   margin: 0;
   padding: 10px;

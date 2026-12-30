@@ -93,6 +93,14 @@ export const toggleTaskSchema = z.object({
   done: z.boolean(),
 });
 
+export const carryOverTasksSchema = z.object({
+  date: dateKeySchema,
+  taskIds: z
+    .array(z.string().min(1))
+    .min(1, '请至少选择一条要沿用的任务')
+    .max(50, '一次最多沿用 50 条任务'),
+});
+
 export const taskRangeSchema = z
   .object({
     from: dateKeySchema,

@@ -54,6 +54,12 @@ export function formatDateLabel(key: string): string {
   return `${m}月${d}日 ${WEEKDAY_LABELS[dt.getDay()]}`;
 }
 
+/** YYYY-MM-DD 加减天数(按本地日历计算,如 -1 得到前一天) */
+export function shiftDateKey(key: string, days: number): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return toDateKey(new Date(y, m - 1, d + days));
+}
+
 /** ISO 时间 -> HH:mm(任务完成时间) */
 export function formatClock(iso: string): string {
   const d = new Date(iso);

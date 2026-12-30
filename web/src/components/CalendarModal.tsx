@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api/client';
 import type { DailyTask } from '../api/types';
-import { formatClock, formatDateLabel, monthRange, toDateKey } from '../utils/format';
+import { formatClock, formatDateLabel, monthRange, shiftDateKey, toDateKey } from '../utils/format';
 import { FlowerBurst } from './FlowerBurst';
 import { Modal } from './Modal';
 
@@ -12,10 +12,41 @@ interface CalendarModalProps {
 
 const WEEK_HEADERS = ['一', '二', '三', '四', '五', '六', '日'] as const;
 const MAX_TITLE_LENGTH = 100;
+const MAX_TASKS_PER_DAY = 50;
 
 interface BurstItem {
   id: number;
   taskId: string;
+}
+
+interface CarryOverResponse {
+  date: string;
+  from: string;
+  created: number;
+  skipped: number;
+  tasks: DailyTask[];
+}
+
+type CarrySkipReason = 'exists' | 'duplicate' | 'limit';
+
+interface CarryOption {
+  task: DailyTask;
+  skip: CarrySkipReason | null;
+}
+
+/** 计算昨天任务里哪些可以被沿用(与后端规则一致:当天已有同名 / 昨天内重复 / 超出每日上限) */
+function buildCarryOptions(source: DailyTask[], targetTasks: DailyTask[]): CarryOption[] {
+  const existing = new Set(targetTasks.map((t) => t.title));
+  const seen = new Set(existing);
+  let remaining = Math.max(0, MAX_TASKS_PER_DAY - targetTasks.length);
+  return source.map((task) => {
+    if (existing.has(task.title)) return { task, skip: 'exists' };
+    if (seen.has(task.title)) return { task, skip: 'duplicate' };
+    if (remaining <= 0) return { task, skip: 'limit' };
+    seen.add(task.title);
+    remaining -= 1;
+    return { task, skip: null };
+  });
 }
 
 /**
@@ -39,11 +70,18 @@ export function CalendarModal({ onClose }: CalendarModalProps) {
 
   const [newTitle, setNewTitle] = useState('');
   const [adding, setAdding] = useState(false);
+  const [carrying, setCarrying] = useState(false);
+  const [carryLoading, setCarryLoading] = useState(false);
+  const [carrySource, setCarrySource] = useState<DailyTask[] | null>(null);
+  const [carrySelected, setCarrySelected] = useState<string[]>([]);
   const [actionError, setActionError] = useState('');
+  const [actionNotice, setActionNotice] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [bursts, setBursts] = useState<BurstItem[]>([]);
   const burstSeq = useRef(0);
+  const selectedDateRef = useRef(selectedDate);
+  selectedDateRef.current = selectedDate;
 
   const { daysInMonth, firstWeekday, from, to } = useMemo(
     () => monthRange(viewYear, viewMonth),
@@ -90,6 +128,27 @@ export function CalendarModal({ onClose }: CalendarModalProps) {
   const selectedTasks = tasksByDate.get(selectedDate) ?? [];
   const selectedDone = selectedTasks.filter((t) => t.done).length;
   const viewingToday = viewYear === today.getFullYear() && viewMonth === today.getMonth();
+  // 选中日期的前一天(沿用昨天任务时的来源日期)
+  const prevDateKey = shiftDateKey(selectedDate, -1);
+
+  // 昨天任务的可沿用选项(与后端同样规则,用来标记已有/重复/超限项)
+  const carryOptions = carrySource ? buildCarryOptions(carrySource, selectedTasks) : [];
+  const carrySelectableIds = carryOptions.filter((o) => o.skip === null).map((o) => o.task.id);
+  const carryCheckedIds = carrySelected.filter((id) => carrySelectableIds.includes(id));
+
+  const resetFeedback = () => {
+    setActionError('');
+    setActionNotice('');
+  };
+
+  const closeCarryPicker = () => {
+    setCarrySource(null);
+    setCarrySelected([]);
+  };
+
+  const toggleCarryPick = (id: string) => {
+    setCarrySelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
 
   const changeMonth = (delta: number) => {
     const next = new Date(viewYear, viewMonth + delta, 1);
@@ -99,14 +158,16 @@ export function CalendarModal({ onClose }: CalendarModalProps) {
     setViewMonth(nextMonth);
     const isTodayMonth = nextYear === today.getFullYear() && nextMonth === today.getMonth();
     setSelectedDate(isTodayMonth ? todayKey : toDateKey(next));
-    setActionError('');
+    resetFeedback();
+    closeCarryPicker();
   };
 
   const goToday = () => {
     setViewYear(today.getFullYear());
     setViewMonth(today.getMonth());
     setSelectedDate(todayKey);
-    setActionError('');
+    resetFeedback();
+    closeCarryPicker();
   };
 
   const removeBurst = useCallback((id: number) => {
@@ -118,7 +179,7 @@ export function CalendarModal({ onClose }: CalendarModalProps) {
     const title = newTitle.trim();
     if (!title || adding) return;
     setAdding(true);
-    setActionError('');
+    resetFeedback();
     try {
       const data = await api<{ task: DailyTask }>('/api/tasks', {
         method: 'POST',
@@ -136,6 +197,81 @@ export function CalendarModal({ onClose }: CalendarModalProps) {
     }
   };
 
+  // 点击「沿用昨天任务」:读取昨天与当天的任务,展开勾选面板(默认勾选所有可沿用项)
+  const openCarryPicker = async () => {
+    if (carryLoading || carrying || monthTasks === null) return;
+    const targetDate = selectedDate;
+    const sourceDate = prevDateKey;
+    setCarryLoading(true);
+    resetFeedback();
+    try {
+      const [prevData, todayData] = await Promise.all([
+        api<{ tasks: DailyTask[] }>(`/api/tasks?from=${sourceDate}&to=${sourceDate}`),
+        api<{ tasks: DailyTask[] }>(`/api/tasks?from=${targetDate}&to=${targetDate}`),
+      ]);
+      // 请求期间已切换日期,丢弃过期结果
+      if (selectedDateRef.current !== targetDate) return;
+      // 同步月历中目标日期的最新任务,让选项标记与后端规则一致
+      setMonthTasks((prevTask) => {
+        const rest = (prevTask ?? []).filter((t) => t.date !== targetDate);
+        return [...rest, ...todayData.tasks];
+      });
+      if (prevData.tasks.length === 0) {
+        closeCarryPicker();
+        setActionNotice(`${formatDateLabel(sourceDate)} 还没有任务,无法沿用`);
+        return;
+      }
+      setCarrySource(prevData.tasks);
+      setCarrySelected(
+        buildCarryOptions(prevData.tasks, todayData.tasks)
+          .filter((o) => o.skip === null)
+          .map((o) => o.task.id),
+      );
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : '读取昨天任务失败,请重试');
+    } finally {
+      setCarryLoading(false);
+    }
+  };
+
+  // 确认沿用:只提交勾选的任务
+  const handleCarryConfirm = async () => {
+    if (carrying) return;
+    const taskIds = carryCheckedIds;
+    if (taskIds.length === 0) return;
+    const targetDate = selectedDate;
+    setCarrying(true);
+    setActionError('');
+    setActionNotice('');
+    try {
+      const data = await api<CarryOverResponse>('/api/tasks/carry-over', {
+        method: 'POST',
+        body: { date: targetDate, taskIds },
+      });
+      closeCarryPicker();
+      // 用目标日期的完整任务列表替换月历中的当天数据(请求期间可能已切换日期/月份)
+      setMonthTasks((prevTask) => {
+        const rest = (prevTask ?? []).filter((t) => t.date !== data.date);
+        return [...rest, ...data.tasks];
+      });
+      if (data.created === 0) {
+        if (data.skipped === 0) {
+          setActionNotice('没有可沿用的任务:所选任务已不存在或昨天没有任务');
+        } else {
+          setActionNotice(`没有新增任务:${data.skipped} 条所选任务与当天重复或超出每日上限`);
+        }
+      } else if (data.skipped > 0) {
+        setActionNotice(`已沿用 ${data.created} 条所选任务,跳过 ${data.skipped} 条重复或超出上限的任务`);
+      } else {
+        setActionNotice(`已沿用 ${data.created} 条所选任务,均设为未完成`);
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : '沿用所选任务失败,请重试');
+    } finally {
+      setCarrying(false);
+    }
+  };
+
   const handleToggle = async (task: DailyTask) => {
     if (busyId) return;
     const nextDone = !task.done;
@@ -145,7 +281,7 @@ export function CalendarModal({ onClose }: CalendarModalProps) {
       completedAt: nextDone ? new Date().toISOString() : null,
     };
     setBusyId(task.id);
-    setActionError('');
+    resetFeedback();
     // 乐观切换:勾选完成立即更新并喷像素花
     setMonthTasks((prev) => (prev ?? []).map((t) => (t.id === task.id ? optimistic : t)));
     if (nextDone) {
@@ -171,7 +307,7 @@ export function CalendarModal({ onClose }: CalendarModalProps) {
   const handleDelete = async (task: DailyTask) => {
     if (busyId) return;
     setBusyId(task.id);
-    setActionError('');
+    resetFeedback();
     try {
       await api<{ ok: boolean }>(`/api/tasks/${task.id}`, { method: 'DELETE' });
       setMonthTasks((prev) => (prev ?? []).filter((t) => t.id !== task.id));
@@ -243,7 +379,8 @@ export function CalendarModal({ onClose }: CalendarModalProps) {
                   aria-label={`${cell.day} 日${total > 0 ? `,任务已完成 ${done}/${total}` : ',没有任务'}`}
                   onClick={() => {
                     setSelectedDate(cell.key);
-                    setActionError('');
+                    resetFeedback();
+                    closeCarryPicker();
                   }}
                 >
                   <span className="cal-day-num">{cell.day}</span>
@@ -300,9 +437,102 @@ export function CalendarModal({ onClose }: CalendarModalProps) {
             </button>
           </form>
 
+          <div className="cal-carry-row">
+            <button
+              type="button"
+              className="pixel-btn small"
+              onClick={() => void openCarryPicker()}
+              disabled={carryLoading || carrying || monthTasks === null}
+              title={`选择要沿用的昨天任务:从 ${formatDateLabel(prevDateKey)} 的任务中挑选`}
+            >
+              {carryLoading ? '读取昨天任务…' : carrying ? '沿用中…' : '沿用昨天任务'}
+            </button>
+            <span className="cal-carry-hint">点击后可从 {formatDateLabel(prevDateKey)} 的任务中勾选要沿用的项(未完成状态)</span>
+          </div>
+
+          {carrySource !== null && (
+            <div className="cal-pick" role="group" aria-label="选择要沿用的昨天任务">
+              <div className="cal-pick-head">
+                <span className="cal-pick-title">选择要沿用的昨天任务({formatDateLabel(prevDateKey)})</span>
+                <span className="cal-pick-ops">
+                  <button
+                    type="button"
+                    className="pixel-btn small"
+                    onClick={() => setCarrySelected(carrySelectableIds)}
+                    disabled={
+                      carrying ||
+                      carrySelectableIds.length === 0 ||
+                      carryCheckedIds.length === carrySelectableIds.length
+                    }
+                  >
+                    全选
+                  </button>
+                  <button
+                    type="button"
+                    className="pixel-btn small"
+                    onClick={() => setCarrySelected([])}
+                    disabled={carrying || carryCheckedIds.length === 0}
+                  >
+                    清空
+                  </button>
+                </span>
+              </div>
+              <ul className="cal-pick-list">
+                {carryOptions.map(({ task, skip }) => {
+                  const checked = skip === null && carryCheckedIds.includes(task.id);
+                  const cls = ['cal-pick-item', skip ? 'is-disabled' : '', checked ? 'is-checked' : '']
+                    .filter(Boolean)
+                    .join(' ');
+                  return (
+                    <li key={task.id}>
+                      <label className={cls}>
+                        <input
+                          type="checkbox"
+                          className="cal-pick-input"
+                          checked={checked}
+                          disabled={skip !== null || carrying}
+                          onChange={() => toggleCarryPick(task.id)}
+                        />
+                        <span className="cal-pick-box" aria-hidden="true">
+                          {checked ? '✓' : ''}
+                        </span>
+                        <span className="cal-pick-name">{task.title}</span>
+                        {task.done && skip === null && <span className="cal-pick-tag is-done">昨天已完成</span>}
+                        {skip === 'exists' && <span className="cal-pick-tag">当天已有</span>}
+                        {skip === 'duplicate' && <span className="cal-pick-tag">重复任务</span>}
+                        {skip === 'limit' && <span className="cal-pick-tag">超出上限</span>}
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="cal-pick-actions">
+                <span className="cal-pick-count muted small">
+                  已选 {carryCheckedIds.length}/{carrySelectableIds.length} 条
+                </span>
+                <button type="button" className="pixel-btn small" onClick={closeCarryPicker} disabled={carrying}>
+                  取消
+                </button>
+                <button
+                  type="button"
+                  className="pixel-btn small primary"
+                  onClick={() => void handleCarryConfirm()}
+                  disabled={carrying || carryCheckedIds.length === 0}
+                >
+                  {carrying ? '沿用中…' : `沿用所选(${carryCheckedIds.length})`}
+                </button>
+              </div>
+            </div>
+          )}
+
           {actionError && (
             <p className="form-error" role="alert">
               {actionError}
+            </p>
+          )}
+          {actionNotice && (
+            <p className="cal-carry-notice" role="status">
+              {actionNotice}
             </p>
           )}
 

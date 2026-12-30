@@ -417,4 +417,92 @@ console.log('11) 成就栏徽章(随机像素徽章 / 2 行 × 5 挂栏 / 点亮
   assert(listFull.data.achievements.length === 112, '超过挂栏的徽章仍保留在成就列表中');
 }
 
+console.log('12) 每日任务沿用昨天(可选择想沿用的任务)');
+{
+  const e = new Client();
+  const userE = { username: `te_${stamp}`, email: `e_${stamp}@test.com`, password: 'secret123' };
+  const regE = await e.call('POST', '/api/auth/register', userE);
+  assert(regE.status === 201, '用户 E 注册成功');
+
+  const d1 = await e.call('POST', '/api/tasks', { date: '2026-12-30', title: '背单词' });
+  const d2 = await e.call('POST', '/api/tasks', { date: '2026-12-30', title: '写高数作业' });
+  const d3 = await e.call('POST', '/api/tasks', { date: '2026-12-30', title: '整理错题' });
+  assert(d1.status === 201 && d2.status === 201 && d3.status === 201, '昨天(12-30)添加 3 条任务');
+  await e.call('PATCH', `/api/tasks/${d1.data.task.id}`, { done: true });
+  const id1 = d1.data.task.id;
+  const id2 = d2.data.task.id;
+  const id3 = d3.data.task.id;
+
+  const badDate = await e.call('POST', '/api/tasks/carry-over', { date: '2026-02-30', taskIds: [id1] });
+  assert(badDate.status === 400 && badDate.data.code === 'VALIDATION_ERROR', '沿用任务非法日期返回 400');
+  const noPick = await e.call('POST', '/api/tasks/carry-over', { date: '2026-12-31', taskIds: [] });
+  assert(noPick.status === 400 && noPick.data.code === 'VALIDATION_ERROR', '未勾选任何任务返回 400');
+  const anonCarry = new Client();
+  const unauthCarry = await anonCarry.call('POST', '/api/tasks/carry-over', { date: '2026-12-31', taskIds: [id1] });
+  assert(unauthCarry.status === 401, '未登录沿用任务返回 401');
+
+  // 只勾选「背单词」「整理错题」,不沿用「写高数作业」
+  const partial = await e.call('POST', '/api/tasks/carry-over', { date: '2026-12-31', taskIds: [id1, id3] });
+  assert(
+    partial.status === 200 && partial.data.from === '2026-12-30' && partial.data.date === '2026-12-31',
+    '沿用任务返回来源日期与目标日期',
+  );
+  assert(partial.data.created === 2 && partial.data.skipped === 0, '只沿用勾选的 2 条昨天任务');
+  assert(
+    partial.data.tasks.map((t) => t.title).join(',') === '背单词,整理错题',
+    '仅勾选的任务被复制到目标日期且保持昨天顺序',
+  );
+  assert(
+    partial.data.tasks.every((t) => t.done === false && t.completedAt === null),
+    '沿用的任务均为未完成状态(昨天已完成的也重置)',
+  );
+
+  const dupAdd = await e.call('POST', '/api/tasks', { date: '2026-12-31', title: '背单词' });
+  assert(dupAdd.status === 201, '当天手动添加一条与昨天同名的任务');
+  // 再次勾选昨天全部 3 条:背单词/整理错题当天已有被跳过,只新建未沿用过的「写高数作业」
+  const carryRest = await e.call('POST', '/api/tasks/carry-over', { date: '2026-12-31', taskIds: [id1, id2, id3] });
+  assert(carryRest.data.created === 1 && carryRest.data.skipped === 2, '已沿用/同名任务跳过,只新增未沿用过的任务');
+  assert(carryRest.data.tasks.length === 4, '再次沿用后当天任务总数为 4');
+
+  // 跨年沿用 12-31 的全部任务(4 条中含 2 条同名「背单词」)
+  const dec31 = await e.call('GET', '/api/tasks?from=2026-12-31&to=2026-12-31');
+  const dec31Ids = dec31.data.tasks.map((t) => t.id);
+  const crossYear = await e.call('POST', '/api/tasks/carry-over', { date: '2027-01-01', taskIds: dec31Ids });
+  assert(
+    crossYear.data.from === '2026-12-31' && crossYear.data.created === 3 && crossYear.data.skipped === 1,
+    '跨年沿用 12-31 的任务并跳过重复标题',
+  );
+  assert(
+    crossYear.data.tasks.length === 3 && crossYear.data.tasks.every((t) => t.date === '2027-01-01'),
+    '跨年沿用任务归属目标日期',
+  );
+
+  const ghostCarry = await e.call('POST', '/api/tasks/carry-over', { date: '2027-01-03', taskIds: ['ghost-id'] });
+  assert(
+    ghostCarry.status === 200 &&
+      ghostCarry.data.created === 0 &&
+      ghostCarry.data.skipped === 0 &&
+      ghostCarry.data.tasks.length === 0,
+    '勾选的任务不存在时沿用 0 条',
+  );
+
+  const emptyCarry = await e.call('POST', '/api/tasks/carry-over', { date: '2026-12-29', taskIds: [id1] });
+  assert(
+    emptyCarry.status === 200 &&
+      emptyCarry.data.created === 0 &&
+      emptyCarry.data.skipped === 0 &&
+      emptyCarry.data.tasks.length === 0,
+    '昨天没有任务时沿用返回 0 条',
+  );
+
+  const otherCarry = await b.call('POST', '/api/tasks/carry-over', {
+    date: '2027-01-02',
+    taskIds: crossYear.data.tasks.map((t) => t.id),
+  });
+  assert(
+    otherCarry.status === 200 && otherCarry.data.created === 0 && otherCarry.data.tasks.length === 0,
+    '沿用任务按用户隔离',
+  );
+}
+
 console.log(`\n全部通过: ${passed} 项断言`);
